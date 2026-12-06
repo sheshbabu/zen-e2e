@@ -9,6 +9,11 @@ export const test = base.extend({
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_SLOWDOWN });
     await addProbe(page);
+    // The worker only handles requests once it controls the page, so it is installed before anything is timed.
+    if (process.env.PERF_SW === '1') {
+      await page.goto('/');
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    }
     await use(page);
   },
 });

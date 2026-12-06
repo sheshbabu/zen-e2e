@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { unique, createNote, updateNote } from '../helpers/api.js';
+import { unique, createNote, updateNote, waitForNextSecond } from '../helpers/api.js';
 import { openNote, startEditing, contentField, titleField, editorTitle, editorTags, editorScroller, returnToTab, returnToWindow, waitForRender } from '../helpers/ui.js';
 
 function isNoteFetch(request, id) {
@@ -19,12 +19,6 @@ function countNoteFetches(page, id) {
     }
   });
   return counter;
-}
-
-// zen stores updatedAt to the second, and a spec writes faster than a person, so an update in the same second as the copy on screen would look unchanged.
-// The test server runs on this machine, so waiting for the next local second puts the next write in a later one.
-async function waitForNextSecond() {
-  await new Promise(resolve => setTimeout(resolve, 1050 - Date.now() % 1000));
 }
 
 test.describe('Refresh on tab focus', () => {

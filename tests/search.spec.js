@@ -127,6 +127,29 @@ test.describe('Search', () => {
     await expect(searchResults(page)).toHaveCount(3);
   });
 
+  test('the last query comes back for 10 seconds after closing search', async ({ page }) => {
+    const word = uniqueWord();
+    // The clock jumps past the 10 seconds instead of the test waiting them out.
+    await page.clock.install();
+    await gotoPage(page, '/notes/');
+
+    const noResults = page.getByText(`No results for "${word}"`);
+    let input = await openSearch(page);
+    await input.fill(word);
+    // zen saves the query a frame after typing, so the search finishes before closing, as it would for a person.
+    await expect(noResults).toBeVisible();
+    await input.press('Escape');
+
+    input = await openSearch(page);
+    await expect(input).toHaveValue(word);
+    await expect(noResults).toBeVisible();
+    await input.press('Escape');
+
+    await page.clock.fastForward('00:11');
+    input = await openSearch(page);
+    await expect(input).toHaveValue('');
+  });
+
   test('an opened result shows under Recent', async ({ page, request }) => {
     const word = uniqueWord();
     const note = await createNote(request, { title: unique('Recent result'), content: word });

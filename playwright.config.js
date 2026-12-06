@@ -6,6 +6,8 @@ const port = process.env.ZEN_E2E_PORT || '8091';
 // The visual screenshots need a database holding only the seed, which the functional tests would fill with their own data.
 const isVisual = process.env.VISUAL === '1';
 const isPerf = process.env.PERF === '1';
+// Real users run zen with its service worker, so the perf suite can turn it on to measure what it costs.
+const isPerfWithServiceWorker = process.env.PERF_SW === '1';
 
 const onboarding = {
   name: 'setup',
@@ -67,7 +69,7 @@ const perfProjects = [
     dependencies: ['perf-seed'],
     // Each test repeats its scenario on a throttled CPU, which takes longer than the default timeout.
     timeout: 180_000,
-    use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, storageState: '.auth/user.json' },
+    use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, storageState: '.auth/user.json', serviceWorkers: isPerfWithServiceWorker ? 'allow' : 'block' },
   },
 ];
 

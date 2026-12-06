@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { unique, createNote, getNote, findTagId } from '../helpers/api.js';
-import { contentField, noteLink, toast, openNote, openEditorMenu, editorMenuDate, clickEditorMenuItem, writeNote, saveNote, sidebarLink, iconButton, gotoPage, startEditing, button, modalButton, taskCheckbox } from '../helpers/ui.js';
+import { unique, createNote, getNote, findTagId, deleteNote, archiveNote } from '../helpers/api.js';
+import { contentField, noteLink, toast, openNote, openEditorMenu, editorMenuDate, clickEditorMenuItem, writeNote, saveNote, sidebarLink, iconButton, gotoPage, startEditing, button, modalButton, taskCheckbox, editorTitle, titleField, waitForRender } from '../helpers/ui.js';
 
 test.describe('Notes', () => {
   test('create a note from the sidebar', async ({ page }) => {
@@ -147,6 +147,80 @@ test.describe('Notes', () => {
     await expect.poll(async () => (await getNote(request, note.id)).isDeleted).toBe(false);
     await page.goto('/notes/');
     await expect(noteLink(page, note.title)).toBeVisible();
+  });
+
+  test('a trashed note is read-only until restored', async ({ page, request }) => {
+    const note = await createNote(request, { title: unique('Read-only in trash'), content: '- [ ] Untouched task' });
+    await deleteNote(request, note.id);
+
+    await page.goto(`/notes/${note.id}`);
+    await expect(editorTitle(page)).toHaveText(note.title);
+    await expect(button(page, 'Edit')).toHaveCount(0);
+
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(titleField(page)).toHaveCount(0);
+
+    // A tick saves from the click handler, so any save would have been sent by the next frame.
+    const noteSaves = [];
+    page.on('request', req => {
+      if (req.method() === 'PUT' && req.url().includes(`/api/v1/notes/${note.id}/`)) {
+        noteSaves.push(req);
+      }
+    });
+    await taskCheckbox(page, 'Untouched task').click();
+    await waitForRender(page);
+    expect(noteSaves).toHaveLength(0);
+    expect((await getNote(request, note.id)).content).toBe('- [ ] Untouched task');
+  });
+
+  test('the API rejects editing or archiving a trashed note', async ({ request }) => {
+    const note = await createNote(request, { title: unique('Trashed API note'), content: 'Original' });
+    await deleteNote(request, note.id);
+
+    const updateResponse = await request.put(`/api/v1/notes/${note.id}/`, { data: { title: note.title, content: 'Changed', tags: [] } });
+    expect(updateResponse.status()).toBe(409);
+
+    const archiveResponse = await request.put(`/api/v1/notes/${note.id}/archive/`);
+    expect(archiveResponse.status()).toBe(409);
+
+    const saved = await getNote(request, note.id);
+    expect(saved.content).toBe('Original');
+    expect(saved.isArchived).toBe(false);
+    expect(saved.isDeleted).toBe(true);
+  });
+
+  test('the API only deletes trashed notes permanently, and deleting a gone note succeeds', async ({ request }) => {
+    const liveNote = await createNote(request, { title: unique('Live hard delete') });
+    const trashedNote = await createNote(request, { title: unique('Trashed hard delete') });
+    await deleteNote(request, trashedNote.id);
+
+    const liveResponse = await request.delete(`/api/v1/notes/${liveNote.id}/?isDeleted=true`);
+    expect(liveResponse.status()).toBe(409);
+    const liveBulkResponse = await request.delete('/api/v1/notes/bulk/?isDeleted=true', { data: { ids: [liveNote.id] } });
+    expect(liveBulkResponse.status()).toBe(409);
+    expect((await getNote(request, liveNote.id)).isDeleted).toBe(false);
+
+    const trashedResponse = await request.delete(`/api/v1/notes/${trashedNote.id}/?isDeleted=true`);
+    expect(trashedResponse.status()).toBe(200);
+    expect((await request.get(`/api/v1/notes/${trashedNote.id}/`)).status()).toBe(404);
+
+    // A retry or double click repeats the request after the note is gone.
+    const repeatResponse = await request.delete(`/api/v1/notes/${trashedNote.id}/?isDeleted=true`);
+    expect(repeatResponse.status()).toBe(200);
+    const repeatBulkResponse = await request.delete('/api/v1/notes/bulk/?isDeleted=true', { data: { ids: [trashedNote.id] } });
+    expect(repeatBulkResponse.status()).toBe(200);
+  });
+
+  test('an archived note can still be edited', async ({ page, request }) => {
+    const note = await createNote(request, { title: unique('Editable in archive'), content: 'Before' });
+    await archiveNote(request, note.id);
+
+    await openNote(page, note.id);
+    await startEditing(page);
+    await contentField(page).fill('After');
+    await saveNote(page);
+
+    expect((await getNote(request, note.id)).content).toBe('After');
   });
 
   test('clear trash permanently deletes trashed notes', async ({ page, request }) => {

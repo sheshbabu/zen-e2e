@@ -72,6 +72,7 @@ test.describe('Focus modes', () => {
 
     await editFocus(page, focusName);
     await modalButton(page, 'Delete').click();
+    await modalButton(page, 'Delete').click();
 
     await expect(page).toHaveURL(/\/notes\/$/);
     await openSwitcher(page);
@@ -104,6 +105,7 @@ test.describe('Focus modes', () => {
 
     await openTagSettings(page, tag);
     await modalButton(page, 'Delete').click();
+    await modalButton(page, 'Delete').click();
     await expect(sidebarTag(page, tag)).toHaveCount(0);
 
     // Deleting a tag returns to all notes, so the switcher shows Everything.
@@ -122,6 +124,7 @@ test.describe('Focus modes', () => {
     await deleteTag(request, await findTagId(request, tag));
     await page.reload();
     await editFocus(page, focusName);
+    await modalButton(page, 'Delete').click();
     await modalButton(page, 'Delete').click();
 
     await expect(page).toHaveURL(/\/notes\/$/);

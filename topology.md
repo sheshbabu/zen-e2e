@@ -41,6 +41,10 @@ Entry points: sidebar New, mobile navbar New, `Ctrl+N`, `/notes/new`.
 | Archive / unarchive with toasts; Archives page | `notes.spec.js` › archive |
 | Delete (confirm modal) to Trash; restore from Trash | `notes.spec.js` › delete |
 | Clear Trash (confirm modal) permanently deletes | `notes.spec.js` › clear trash |
+| Trashed note is read-only: no Edit, Ctrl+Enter and task ticks do nothing | `notes.spec.js` › trashed note is read-only |
+| API rejects editing or archiving a trashed note (409) | `notes.spec.js` › API rejects |
+| API hard delete (`?isDeleted=true`, single and bulk) rejects a live note (409); deleting a gone note succeeds | `notes.spec.js` › API only deletes trashed notes permanently |
+| Archived note stays editable | `notes.spec.js` › archived note can still be edited |
 | Untitled note shows its first words in the list | `notes.spec.js` › untitled note |
 | Copy / Share from the editor menu | gap (needs clipboard permission; Share needs `navigator.share`) |
 | Editor menu Created / Modified dates | `notes.spec.js` › the editor menu shows |
@@ -80,8 +84,9 @@ Entry points: sidebar New, mobile navbar New, `Ctrl+N`, `/notes/new`.
 | Suggestion for an existing tag | `tags.spec.js` › typing part of an existing tag |
 | Remove a tag in the editor | `tags.spec.js` › removing a tag |
 | Rename and recolour from the sidebar pencil (Manage Tag) | `tags.spec.js` › rename a tag |
-| Delete a tag; removed from every note | `tags.spec.js` › delete a tag |
+| Delete a tag (confirm modal); removed from every note | `tags.spec.js` › delete a tag |
 | Tag keyboard navigation (arrows, Enter, Escape) | `tags.spec.js` › arrow keys move through suggestions |
+| Changing only a note's tags keeps its updated date; editing content bumps it | `tags.spec.js` › changing only tags keeps the note's updated date |
 
 ## Focus modes
 
@@ -89,7 +94,7 @@ Entry points: sidebar New, mobile navbar New, `Ctrl+N`, `/notes/new`.
 |---|---|
 | Create from the switcher with a tag; list and sidebar tags filtered | `focus.spec.js` › create a focus |
 | Rename | `focus.spec.js` › rename a focus |
-| Delete; returns to all notes | `focus.spec.js` › delete a focus |
+| Delete (confirm modal); returns to all notes | `focus.spec.js` › delete a focus |
 | Delete a focus whose tags were deleted | `focus.spec.js` › delete a focus whose tags were deleted |
 | Renaming or deleting a tag from the sidebar updates the focus's tags without a reload | `focus.spec.js` › renaming a tag from the sidebar, deleting a tag from the sidebar |
 
@@ -104,10 +109,18 @@ Entry points: sidebar Search, mobile navbar Search, `Cmd/Ctrl+K`.
 | Tags tab; tag result filters the list | `search.spec.js` › a tag result |
 | `Cmd+K` opens, Enter opens the selected result, Escape closes | `search.spec.js` › Cmd+K … |
 | Recent searches when the query is empty | `search.spec.js` › an opened result shows under Recent |
+| The last query comes back for 10 seconds after closing | `search.spec.js` › the last query comes back |
 | Sort dropdown | `search.spec.js` › sorting by Created |
 | Preview pane toggle; stays off when reopened | `search.spec.js` › the preview pane toggles off |
 | Arrow-key selection, Tab cycles tabs | `search.spec.js` › arrow keys move the selection |
 | Similar Notes / Similar Images sections | gap (needs zen-intelligence) |
+
+## Modals
+
+| Action | Coverage |
+|---|---|
+| Modals stack; Escape closes only the top one | `modals.spec.js` › Escape closes only the top modal |
+| Navigating back closes open modals | `modals.spec.js` › going back closes an open modal |
 
 ## Bulk actions
 
@@ -116,6 +129,10 @@ Entry points: sidebar Search, mobile navbar Search, `Cmd/Ctrl+K`.
 | Cmd/Ctrl+click starts selection; click toggles | `bulk-actions.spec.js` (all tests) |
 | Bulk archive with toast | `bulk-actions.spec.js` › archive |
 | Bulk delete with confirm modal and toast | `bulk-actions.spec.js` › delete |
+| Archive: bulk unarchive with toast; no Archive | `bulk-actions.spec.js` › in Archive, unarchive |
+| Trash: bulk restore with toast; no Archive | `bulk-actions.spec.js` › in Trash, restore |
+| Trash: bulk Delete Forever with confirm modal and toast | `bulk-actions.spec.js` › in Trash, delete |
+| Mobile bulk toolbar icons (Unarchive, Restore) | gap |
 | Cancel leaves selection mode | `bulk-actions.spec.js` › cancel |
 | Select everything; long press on mobile | gap |
 
@@ -123,7 +140,7 @@ Entry points: sidebar Search, mobile navbar Search, `Cmd/Ctrl+K`.
 
 | Action | Coverage |
 |---|---|
-| Versions from the editor menu; select an older version; Restore | `versions.spec.js` › restore |
+| Versions from the editor menu; select an older version; Restore (confirm modal) | `versions.spec.js` › restore |
 | Restore disabled on the current version | `versions.spec.js` › restore |
 | Empty state for a never-edited note | `versions.spec.js` › no versions |
 | Pruning tiers (hourly, daily, weekly) | gap (needs clock control; better as a Go unit test) |
@@ -158,11 +175,21 @@ Entry points: sidebar Search, mobile navbar Search, `Cmd/Ctrl+K`.
 
 ## Offline and service worker
 
-The suite blocks the service worker so a cached bundle never hides the build under test. Offline indicator, cached assets and SW updates are a gap; they need their own project with the worker enabled.
+The suite blocks the service worker so a cached bundle never hides the build under test. `offline.spec.js` turns it back on for its own tests.
+
+| Action | Coverage |
+|---|---|
+| A note opened online is readable offline, with the offline banner | `offline.spec.js` › a note opened online |
+| A note never opened online does not load offline | `offline.spec.js` › a note never opened online |
+| Offline, the list dims notes that were not opened online | `offline.spec.js` › the list dims notes |
+| Online, the list dims nothing | `offline.spec.js` › the list dims nothing |
+
+Cached assets and SW updates are a gap.
 
 ## Routes with no UI
 
 - `GET /api/v1/notes/{id}/related/`: no caller in the frontend.
+- `DELETE /api/v1/notes/{id}/?isDeleted=true` (permanently delete one trashed note): no caller in the frontend.
 - `GET /api/v1/intelligence/availability/`, `POST /api/v1/intelligence/index/`, `GET /api/v1/intelligence/queue/`: no caller in the frontend.
 
 ## Findings from building the suite
@@ -172,4 +199,4 @@ A pinned finding has a `test.fail` test, so it shows as an expected failure unti
 - A render still pending from one keystroke undoes the next Tab or list Enter, and a `fill` right after a toolbar format is wiped. Not pinned; `waitForRender` in `editor.spec.js` covers it.
 - zen's `Input` commits on `change`, which fires on blur. While you type a token name, Generate Token stays disabled until the field loses focus. Minor, not pinned.
 - Pressing `Ctrl+N` before the first load settles can leave the first note selected at `/notes/new`. Minor, not pinned.
-- Escape in the card-view note modal is ignored for a moment after it opens, until the editor's document listener attaches. Minor, not pinned.
+- Escape in the card-view note modal is ignored for a moment after it opens, until the ModalBackdrop's document listener attaches. Minor, not pinned.

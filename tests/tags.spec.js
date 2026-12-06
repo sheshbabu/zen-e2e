@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { unique, createNote, getNote, findTagId } from '../helpers/api.js';
+import { unique, createNote, updateNote, getNote, findTagId, waitForNextSecond } from '../helpers/api.js';
 import { noteLink, sidebarTag, openTagSettings, listItem, openNote, startEditing, saveNote, addTagInEditor, tagInput, tagRemoveButton, tagColorSwatch, tagSuggestions, selectedTagSuggestion, gotoPage, modalButton } from '../helpers/ui.js';
 
 test.describe('Tags', () => {
@@ -108,10 +108,24 @@ test.describe('Tags', () => {
 
     await openTagSettings(page, tag);
     await modalButton(page, 'Delete').click();
+    await modalButton(page, 'Delete').click();
 
     await expect(sidebarTag(page, tag)).toHaveCount(0);
     expect(await findTagId(request, tag)).toBeNull();
     expect((await getNote(request, first.id)).tags).toEqual([]);
     expect((await getNote(request, second.id)).tags).toEqual([]);
+  });
+
+  test('changing only tags keeps the note\'s updated date, editing content bumps it', async ({ request }) => {
+    const title = unique('Retagged');
+    const note = await createNote(request, { title: title, content: 'body', tags: [unique('old-tag')] });
+    const createdAt = (await getNote(request, note.id)).updatedAt;
+    await waitForNextSecond();
+
+    await updateNote(request, note.id, { title: title, content: 'body', tags: [unique('new-tag')] });
+    expect((await getNote(request, note.id)).updatedAt).toBe(createdAt);
+
+    await updateNote(request, note.id, { title: title, content: 'edited body', tags: [] });
+    expect((await getNote(request, note.id)).updatedAt).not.toBe(createdAt);
   });
 });

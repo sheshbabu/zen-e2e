@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { unique, createNote, updateNote, getNote } from '../helpers/api.js';
-import { openNote, clickEditorMenuItem, versionRows, toast, button } from '../helpers/ui.js';
+import { openNote, clickEditorMenuItem, versionRows, toast, button, modalButton } from '../helpers/ui.js';
 
 test.describe('Version history', () => {
   test('restore an earlier version of a note', async ({ page, request }) => {
@@ -18,6 +18,7 @@ test.describe('Version history', () => {
     await versionRows(page).nth(1).click();
     await expect(page.getByText('first version')).toBeVisible();
     await button(page, 'Restore').click();
+    await modalButton(page, 'Restore').click();
 
     await expect(toast(page, 'Note restored.')).toBeVisible();
     await expect(page.getByText('first version')).toBeVisible();

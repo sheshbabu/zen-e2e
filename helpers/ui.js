@@ -31,6 +31,7 @@ const CHECK_ICON = '.lucide-file-check';
 const SETTINGS_TOGGLE_OPTION = '.settings-row';
 const FOCUS_SWITCHER_BUTTON = '.sidebar-focus-switcher .dropdown-button';
 const FOCUS_DIALOG_TAG = '.focus-dialog .tag';
+const UNAVAILABLE_OFFLINE = '.is-unavailable-offline';
 
 // The perf probe watches the DOM from inside the page, so it takes plain selectors rather than locators.
 export const PERF_TARGETS = {
@@ -220,6 +221,10 @@ function escapeRegExp(text) {
 
 export function noteLink(page, title) {
   return page.getByRole('link', { name: title });
+}
+
+export function unavailableOfflineNoteLink(page, title) {
+  return noteLink(page, title).and(page.locator(UNAVAILABLE_OFFLINE));
 }
 
 export function toast(page, message) {

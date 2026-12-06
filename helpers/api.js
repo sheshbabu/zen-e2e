@@ -6,6 +6,12 @@ export function unique(prefix) {
   return `${prefix} ${suffix}`;
 }
 
+// zen stores updatedAt to the second, and a spec writes faster than a person, so an update in the same second as an earlier write would look unchanged.
+// The test server runs on this machine, so waiting for the next local second puts the next write in a later one.
+export async function waitForNextSecond() {
+  await new Promise(resolve => setTimeout(resolve, 1050 - Date.now() % 1000));
+}
+
 // Setup goes through the API so a spec only drives the UI for the feature it tests.
 // This file is the only place that knows the API's JSON field names, so renaming them is a change here alone.
 
@@ -45,7 +51,7 @@ export async function getNote(request, id) {
   const response = await request.get(`/api/v1/notes/${id}/`);
   expect(response.ok()).toBeTruthy();
   const note = await response.json();
-  return { id: note.noteId, title: note.title, content: note.content, tags: note.tags.map(tag => tag.name), isArchived: note.isArchived, isDeleted: note.isDeleted, isPinned: note.isPinned };
+  return { id: note.noteId, title: note.title, content: note.content, tags: note.tags.map(tag => tag.name), isArchived: note.isArchived, isDeleted: note.isDeleted, isPinned: note.isPinned, updatedAt: note.updatedAt };
 }
 
 export async function deleteNote(request, id) {
